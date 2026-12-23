@@ -1,2 +1,107 @@
-- case rednote
-jangan hapus wm
+case 'rednote':
+case 'xhslink': {
+  if (!isRegistered(m.sender) && !isCreator) return await Reply(global.mess.verifikasi);
+  if (checkLimit(m.sender, global.isPrem(m.sender), isCreator)) return await Reply(global.mess.limit);
+
+  const inputUrl = ((text || '').match(/https?:\/\/[^\s]+/i) || [])[0] || '';
+  if (!inputUrl) {
+    return await Reply(`\`⌜ Format salah! ⌟\`\n> ◦ Masukkan link RedNote\n> ◦ Contoh: ${prefix + command} https://xhslink.com/...`);
+  }
+  if (!/xhslink\.com|xiaohongshu\.com|rednote\.com/i.test(inputUrl)) {
+    return await Reply(`\`⌜ Format salah! ⌟\`\n> ◦ Link bukan dari RedNote`);
+  }
+
+  console.log('[REDNOTE v5] case baru berjalan');
+  addLimit(m.sender, global.isPrem(m.sender), isCreator);
+  await yonz.sendMessage(m.chat, { react: { text: '👌🏻', key: m.key } });
+  await Reply(`${mess.wait}\n[v5]`);
+
+  const DOC_LIMIT = 60 * 1024 * 1024;
+
+  try {
+    // scraper omdown (file lib/omdown.mjs), pakai sesi sendiri supaya cookie token cocok
+    const { scrape, downloadMedia, createSession } = await import('./lib/omdown.mjs');
+    const session = createSession({ timeout: 45000 });
+
+    const result = await scrape(inputUrl, { session, timeout: 45000 });
+    console.log('[REDNOTE v5] status:', result.status, '| video:', result.video?.count, '| slide:', result.carousel?.count);
+
+    if (result.status === 'error') {
+      throw new Error(result.error?.message || 'Gagal mengambil data');
+    }
+
+    // ---- caption ----
+    const title = result.content?.title || 'No Title';
+    const author = result.author?.name || 'Unknown';
+    const duration = result.content?.duration_label;
+    const st = result.statistics?.formatted || {};
+    const statArr = [];
+    if (st.likes) statArr.push(`❤️ ${st.likes}`);
+    if (st.comments) statArr.push(`💬 ${st.comments}`);
+    if (st.shares) statArr.push(`🔁 ${st.shares}`);
+
+    let caption = `乂 *REDNOTE DOWNLOADER*\n\n> ◦ *Title* : ${title}\n> ◦ *Author* : ${author}\n`;
+    if (duration) caption += `> ◦ *Duration* : ${duration}\n`;
+    if (statArr.length) caption += `> ◦ *Stats* : ${statArr.join(' | ')}\n`;
+
+    let sent = 0;
+
+    // ---- video ----
+    if (result.video?.available && result.video.primary?.download_url) {
+      await Reply('⏳ Mengunduh video...');
+      const dl = await downloadMedia(result.video.primary, { session, timeout: 120000 });
+      console.log('[REDNOTE v5] video bytes:', dl.bytes, dl.content_type);
+      if (dl.bytes < 2000) throw new Error('File video kosong / tidak valid');
+
+      if (dl.bytes > DOC_LIMIT) {
+        await yonz.sendMessage(m.chat, {
+          document: dl.buffer, mimetype: 'video/mp4', fileName: 'rednote.mp4', caption
+        }, { quoted: m });
+      } else {
+        await yonz.sendMessage(m.chat, { video: dl.buffer, mimetype: 'video/mp4', caption }, { quoted: m });
+      }
+      sent++;
+    }
+
+    // ---- foto / slide ----
+    if (!sent) {
+      let items = (result.carousel?.items || []).filter(x => x.is_image && x.download_url);
+      if (!items.length) {
+        items = (result.images || [])
+          .filter(x => (x.role === 'image' || x.role === 'slide') && x.url)
+          .map(x => ({ download_url: x.url }));
+      }
+      if (!items.length) {
+        // terakhir: pakai thumbnail kalau cuma itu yang ada
+        if (result.thumbnail?.url) items = [{ download_url: result.thumbnail.url }];
+      }
+      items = items.slice(0, 10);
+      if (!items.length) throw new Error('Tidak ada media yang ditemukan');
+
+      await Reply(`⏳ Mengunduh ${items.length} gambar...`);
+      for (let i = 0; i < items.length; i++) {
+        try {
+          const dl = await downloadMedia(items[i], { session, timeout: 60000 });
+          if (dl.bytes < 500) throw new Error('File gambar kosong');
+          await yonz.sendMessage(m.chat, {
+            image: dl.buffer,
+            caption: i === 0 ? caption + (items.length > 1 ? `> ◦ *Slide* : 1/${items.length}` : '') : `Slide ${i + 1}/${items.length}`
+          }, { quoted: m });
+          sent++;
+        } catch (e) {
+          console.error(`[REDNOTE v5] gambar ${i + 1} gagal:`, e.message);
+        }
+        if (i < items.length - 1) await new Promise(r => setTimeout(r, 1200));
+      }
+    }
+
+    if (!sent) throw new Error('Semua media gagal diunduh');
+    await yonz.sendMessage(m.chat, { react: { text: '🥳', key: m.key } });
+
+  } catch (e) {
+    console.error('[REDNOTE ERROR]', e);
+    await yonz.sendMessage(m.chat, { react: { text: '❌', key: m.key } });
+    await Reply(`\`⌜ ᴛᴇʀᴊᴀᴅɪ ᴋᴇsᴀʟᴀʜᴀɴ ⌟\`\n> ◦ sᴛᴀᴛᴜs : *ɢᴀɢᴀʟ*\n> ◦ ɪɴғᴏ : ${e?.message || e}`);
+  }
+}
+break;
