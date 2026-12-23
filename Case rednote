@@ -13,7 +13,7 @@ case 'xhslink': {
 
   console.log('[REDNOTE v5] case baru berjalan');
   addLimit(m.sender, global.isPrem(m.sender), isCreator);
-  await yonz.sendMessage(m.chat, { react: { text: '👌🏻', key: m.key } });
+  await maya.sendMessage(m.chat, { react: { text: '👌🏻', key: m.key } });
   await Reply(`${mess.wait}\n[v5]`);
 
   const DOC_LIMIT = 60 * 1024 * 1024;
@@ -54,11 +54,11 @@ case 'xhslink': {
       if (dl.bytes < 2000) throw new Error('File video kosong / tidak valid');
 
       if (dl.bytes > DOC_LIMIT) {
-        await yonz.sendMessage(m.chat, {
+        await maya.sendMessage(m.chat, {
           document: dl.buffer, mimetype: 'video/mp4', fileName: 'rednote.mp4', caption
         }, { quoted: m });
       } else {
-        await yonz.sendMessage(m.chat, { video: dl.buffer, mimetype: 'video/mp4', caption }, { quoted: m });
+        await maya.sendMessage(m.chat, { video: dl.buffer, mimetype: 'video/mp4', caption }, { quoted: m });
       }
       sent++;
     }
@@ -83,7 +83,7 @@ case 'xhslink': {
         try {
           const dl = await downloadMedia(items[i], { session, timeout: 60000 });
           if (dl.bytes < 500) throw new Error('File gambar kosong');
-          await yonz.sendMessage(m.chat, {
+          await maya.sendMessage(m.chat, {
             image: dl.buffer,
             caption: i === 0 ? caption + (items.length > 1 ? `> ◦ *Slide* : 1/${items.length}` : '') : `Slide ${i + 1}/${items.length}`
           }, { quoted: m });
@@ -96,11 +96,11 @@ case 'xhslink': {
     }
 
     if (!sent) throw new Error('Semua media gagal diunduh');
-    await yonz.sendMessage(m.chat, { react: { text: '🥳', key: m.key } });
+    await mata.sendMessage(m.chat, { react: { text: '🥳', key: m.key } });
 
   } catch (e) {
     console.error('[REDNOTE ERROR]', e);
-    await yonz.sendMessage(m.chat, { react: { text: '❌', key: m.key } });
+    await maya.sendMessage(m.chat, { react: { text: '❌', key: m.key } });
     await Reply(`\`⌜ ᴛᴇʀᴊᴀᴅɪ ᴋᴇsᴀʟᴀʜᴀɴ ⌟\`\n> ◦ sᴛᴀᴛᴜs : *ɢᴀɢᴀʟ*\n> ◦ ɪɴғᴏ : ${e?.message || e}`);
   }
 }
